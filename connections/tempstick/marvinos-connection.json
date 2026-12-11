@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 1,
+  "handEdited": true,
+  "providerKey": "tempstick",
+  "displayName": "Temp Stick",
+  "docsUrl": "https://tempstickapi.com/docs/",
+  "methods": [
+    {
+      "id": "api-key",
+      "authType": "api_key",
+      "audience": "member",
+      "label": "Temp Stick API Key",
+      "steps": [
+        "Sign in to your Temp Stick account at https://temperaturestick.com/sensors/account (the account that owns the sensors — a sub-user's key reads the main account's sensors)",
+        "Open the Developers tab on the Account page and click Show Key to reveal the account API key",
+        "Copy the key",
+        "Open the Temp Stick App page in MarvinOS and click Connect",
+        "Paste the API key and Save — MarvinOS vaults the value and Marvin uses it through the proxy without ever seeing it"
+      ],
+      "fields": [
+        {
+          "name": "apiKey",
+          "label": "API Key",
+          "sensitive": true,
+          "required": true,
+          "where": "Temp Stick account page (https://temperaturestick.com/sensors/account) → Developers tab → Show Key.",
+          "helper": "Marvin sends this as the X-API-Key header on every call to tempstickapi.com/api/v1. One key covers every sensor on the account.",
+          "placeholder": "your Temp Stick API key"
+        }
+      ],
+      "reconnect": "api_key",
+      "test": {
+        "method": "GET",
+        "path": "/api/v1/user"
+      }
+    }
+  ],
+  "sharing": {
+    "default": "organization",
+    "allowed": [
+      "organization",
+      "user"
+    ]
+  },
+  "agentGuidance": "Connecting Temp Stick means saving the account API key on the Temp Stick App page in MarvinOS (or through a vault link Marvin sends). Tell the user exactly where it lives: temperaturestick.com → Account (https://temperaturestick.com/sensors/account) → Developers tab → Show Key. Never ask them to paste the key into chat. One key covers every sensor on the Temp Stick account, so it is usually shared with the whole organization — check whether a teammate already connected it before asking for a new one. Temp Stick returns API errors with HTTP 200 and type: \"error\"; an \"Invalid sensor\" message means the id is not on this account, and \"Too many requests\" means the 60-calls-per-endpoint-per-6-minutes limit was hit — wait rather than retry. Sensors check in at most every 2 minutes, so there is no point polling faster than that."
+}
