@@ -31,7 +31,7 @@
   "routes": [
     {
       "group": "Temp Stick API v1",
-      "description": "Temp Stick REST API v1 (base path /api/v1) — sensors and their readings, alert rules and notifications, account preferences. Every response is {type: success|error, message, data} with HTTP 200 even on API errors; numbers are often strings; temperatures are Celsius; times are UTC. Rate limit: 60 calls per endpoint per API key per 6 minutes. Requires a descriptive User-Agent plus X-Client-Name / X-Client-Version headers (406 otherwise); POST bodies are multipart/form-data. tempstick commands: `sensors`, `sensor`, `readings`, `notifications`, `alerts`, `alert`, `user`, `timezones`, `email-reports`, `geo-location`, `update-sensor`, `set-location`, `set-display-prefs`.",
+      "description": "Temp Stick REST API v1 (base path /api/v1) — sensors and their readings, alert rules and notifications, account preferences. Every response is {type: success|error, message, data} with HTTP 200 even on API errors; numbers are often strings; temperatures are Celsius; times are UTC. Rate limit: 60 calls per endpoint per API key per 6 minutes. Send a descriptive User-Agent plus X-Client-Name / X-Client-Version headers (the docs ask for them; the CLI always does); POST bodies are multipart/form-data. tempstick commands: `sensors`, `sensor`, `readings`, `notifications`, `alerts`, `alert`, `user`, `timezones`, `email-reports`, `geo-location`, `update-sensor`, `set-location`, `set-display-prefs`.",
       "baseUrl": "https://tempstickapi.com/api/v1",
       "auth": {
         "type": "apiKey",
