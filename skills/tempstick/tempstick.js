@@ -495,6 +495,27 @@ function withQuery(url, params) {
   return u.toString();
 }
 
+function probeWithHttps(url, headers) {
+  const https = require("https");
+  return new Promise((resolve, reject) => {
+    const req = https.request(url, { method: "GET", headers }, (r) => {
+      let body = "";
+      r.setEncoding("utf8");
+      r.on("data", (d) => (body += d));
+      r.on("end", () =>
+        resolve({
+          ok: r.statusCode >= 200 && r.statusCode < 300,
+          status: r.statusCode,
+          headers: { get: (k) => r.headers[k.toLowerCase()] ?? null },
+          text: async () => body,
+        }),
+      );
+    });
+    req.on("error", reject);
+    req.end();
+  });
+}
+
 async function call(method, path, { query, form } = {}) {
   const url = withQuery(`${API}${path}`, query);
   const init = { method, headers: baseHeaders() };
@@ -507,7 +528,12 @@ async function call(method, path, { query, form } = {}) {
   try {
     res = await fetch(url, init);
   } catch (e) {
-    fail(`network error calling ${url}: ${e.message}`, 3);
+    // The Fetch spec turns a 407 into an opaque "fetch failed"; mbx-proxy
+    // answers 407 when no key is connected. Re-probe with node:https (which
+    // reaches the transparent proxy and sees the real status) so the agent
+    // gets the connect hint instead of a generic network error.
+    if (!form) res = await probeWithHttps(url, init.headers).catch(() => null);
+    if (!res) fail(`network error calling ${url}: ${e.message}`, 3);
   }
   const text = await res.text();
   let data;
