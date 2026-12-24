@@ -2,7 +2,7 @@
   "schemaVersion": 2,
   "slug": "tempstick",
   "name": "Temp Stick",
-  "description": "Monitor your Temp Stick WiFi temperature and humidity sensors from Marvin — current readings, history with min/max/avg, offline and threshold alerts, and sensor settings.",
+  "description": "Monitor your Temp Stick WiFi temperature and humidity sensors from Marvin \u2014 current readings, history with min/max/avg, offline and threshold alerts, and sensor settings.",
   "version": "0.1.0",
   "category": "INTEGRATION",
   "kind": "integration",
@@ -17,7 +17,7 @@
   "ownerOrg": {
     "slug": "tempstick",
     "name": "Temp Stick",
-    "description": "Temp Stick (Ideal Sciences) — seeded provider organization for the Temp Stick App bundle.",
+    "description": "Temp Stick (Ideal Sciences) \u2014 seeded provider organization for the Temp Stick App bundle.",
     "logoUrl": "https://www.google.com/s2/favicons?domain=tempstick.com&sz=64",
     "isPublic": true,
     "isActive": true
@@ -38,7 +38,14 @@
     {
       "type": "API_KEY",
       "secretName": "tempstick-api-key",
-      "description": "Temp Stick account API key (sent as the X-API-Key header). Find it at temperaturestick.com → Account → Developers → Show Key."
+      "description": "Temp Stick account API key (sent as the X-API-Key header). Find it at temperaturestick.com \u2192 Account \u2192 Developers \u2192 Show Key."
+    }
+  ],
+  "dataSources": [
+    {
+      "source": "tempstick",
+      "connectionProviderKey": "tempstick",
+      "engine": "declared"
     }
   ]
 }

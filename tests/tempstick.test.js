@@ -220,3 +220,26 @@ test("isIsoDate", () => {
   assert.equal(ts.isIsoDate("2026-13-01"), false);
   assert.equal(ts.isIsoDate("10/14/2026"), false);
 });
+
+test("declared source: resources line up with the CLI's endpoints and the recipe field", () => {
+  const path = require("path");
+  const decl = require(path.join(__dirname, "..", "sources", "tempstick", "marvinos-source.json"));
+  const recipe = require(path.join(__dirname, "..", "connections", "tempstick", "marvinos-connection.json"));
+  const app = require(path.join(__dirname, "..", "app-manifest.json"));
+  assert.equal(decl.baseUrl, "https://tempstickapi.com/api/v1"); // `API` in tempstick.js
+  assert.deepEqual(decl.auth, { scheme: "header", name: "X-API-Key", value: "fields.apiKey" });
+  assert.ok(recipe.methods[0].fields.some((f) => f.name === "apiKey"));
+  assert.deepEqual(app.dataSources, [{ source: "tempstick", connectionProviderKey: "tempstick", engine: "declared" }]);
+  const byName = Object.fromEntries(decl.resources.map((r) => [r.name, r]));
+  assert.deepEqual(Object.keys(byName), ["sensors", "readings", "alerts", "notifications"]);
+  assert.equal(byName.sensors.path, "/sensors/all");
+  assert.equal(byName.readings.path, "/sensor/{parent.sensor_id}/readings");
+  assert.deepEqual(byName.readings.primaryKey, ["sensor_id", "sensor_time"]);
+  assert.equal(byName.readings.parentKey, "sensor_id");
+  assert.equal(byName.readings.query.setting, "30_days");
+  assert.equal(byName.notifications.pagination.firstPage, 0);
+  assert.equal(byName.notifications.pagination.sizeParam, "items_per_page");
+  assert.ok(byName.notifications.pagination.size <= 100, "API caps items_per_page at 100");
+  // one call every ~7 s stays inside 60 calls / endpoint / 6 min with headroom
+  assert.ok(decl.limits.requestsPerSecond * 360 < 60);
+});

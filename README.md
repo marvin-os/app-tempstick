@@ -34,9 +34,39 @@ MarvinOS.
 
 API quirks the CLI normalises: errors arrive as HTTP 200 with
 `type: "error"`; numbers are frequently strings; timestamps are UTC in three
-formats; POSTs are multipart/form-data; a descriptive `User-Agent` plus
-`X-Client-Name` / `X-Client-Version` are required; each endpoint allows 60
-calls per key per 6 minutes (exit code 6 on throttle).
+formats; POSTs are multipart/form-data; the docs ask for a descriptive
+`User-Agent` plus `X-Client-Name` / `X-Client-Version` (the CLI always sends
+them; `curl` and `python-requests` default agents are refused with 406 / 429);
+each endpoint allows 60 calls per key per 6 minutes (exit code 6 on throttle).
+
+## Data sync (declared source)
+
+`sources/tempstick/marvinos-source.json` declares Temp Stick as a
+[declared REST data source](https://github.com/marvin-os/marvin/blob/development/docs/data/app-data-sync-contract.md):
+MarvinOS's data-ingestion engine reads it on a schedule with the same
+connection the skill uses (`X-API-Key` from the connection's `apiKey` field)
+and lands the rows in the warehouse — no code in this repo runs.
+
+| Resource | Endpoint | Key | Notes |
+|---|---|---|---|
+| `sensors` | `GET /sensors/all` → `data.items` | `sensor_id` | every sensor on the account with its latest reading |
+| `readings` | `GET /sensor/{sensor_id}/readings?setting=30_days` → `data.readings` | `sensor_id` + `sensor_time` | fan-out per sensor; the engine stamps `sensor_id` on each row; the 30-day window is re-read each run and upserted by key |
+| `alerts` | `GET /alerts/all` → `data` | `id` | configured alert rules |
+| `notifications` | `GET /user/notifications` → `data.items` | `id` | fired alerts, 7-day retention upstream; `page` / `items_per_page=100`, pages from 0 |
+
+Not declared: `/user` (one object, and the engine only reads a single-object
+resource as a fan-out child), time zones, email reports, geo-location — the
+CLI covers those. Throughput is capped at `requestsPerSecond: 0.15`
+(one call every ~7 s, one lane) to stay well inside the 60-per-endpoint /
+6-minute limit; a 4-sensor account syncs in 7 requests.
+
+Temp Stick answers errors — including its rate limit — with HTTP 200 and
+`{"type":"error", ...}`. Once
+[marvin-os/marvin#6949](https://github.com/marvin-os/marvin/pull/6949) is
+deployed the declaration gains a `responseStatus` block so the engine fails
+the run on `type != "success"` and backs off on `"Too many requests"`
+instead of treating the body as an invalid response. Until then the block is
+omitted so the current ingestion validator accepts the bundle.
 
 ## Layout
 
@@ -52,6 +82,8 @@ skills/tempstick/
 └── tempstick.js                           # the CLI
 connections/tempstick/
 └── marvinos-connection.json               # connection recipe (api_key method, test call, guidance)
+sources/tempstick/
+└── marvinos-source.json                   # declared REST data source (sensors, readings, alerts, notifications)
 ```
 
 Everything else (`scripts/`, `tests/`, `.github/`, `package.json`, this

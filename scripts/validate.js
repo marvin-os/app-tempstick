@@ -20,7 +20,9 @@
  *   - recipe scopes == setup.oauth scopes (oauth2) / recipe fields ⊇ requirement fields (api_key);
  *   - app.authenticationMethods[] API_KEY secretName ⊆ setup.secrets[].name;
  *   - SKILL.md frontmatter `name` matches the skill directory;
- *   - `node skills/<skill>/<cli>.js --help` exits 0.
+ *   - `node skills/<skill>/<cli>.js --help` exits 0;
+ *   - app.dataSources[] declared entries ↔ sources/<source>/marvinos-source.json (structural; Apollo's
+ *     source-declaration-schema.js is authoritative at ingestion).
  *
  * Dependency-free; exits 1 on the first failure list.
  */
@@ -336,6 +338,69 @@ if (app && app.slug) {
   if (!requirements.some((r) => r.providerKey === slug)) err(`app slug "${slug}" expected a requiredConnections providerKey "${slug}"`);
   if (app.ownerOrg && app.ownerOrg.slug !== slug) err(`ownerOrg.slug "${app.ownerOrg.slug}" ≠ app slug (convention: ownerOrg.slug === app slug)`);
   if (!errors.some((e) => e.startsWith("app slug"))) ok(`slug "${slug}" consistent across app ↔ skill ↔ connection ↔ routes`);
+}
+
+// ---------------------------------------------------------------------------
+// declared data sources: app.dataSources[] ↔ sources/<source>/marvinos-source.json
+// (structural checks only; the authoritative validator is Apollo's
+// source-declaration-schema.js at ingestion time)
+// ---------------------------------------------------------------------------
+const POINTER = /^(\/[^/]*)*$/;
+const sourceDirs = fs.existsSync(path.join(ROOT, "sources"))
+  ? fs.readdirSync(path.join(ROOT, "sources")).filter((d) => fs.existsSync(path.join(ROOT, "sources", d, "marvinos-source.json")))
+  : [];
+const dataSources = (app && app.dataSources) || [];
+for (const entry of dataSources) {
+  if (!entry || entry.engine !== "declared") continue;
+  if (!sourceDirs.includes(entry.source)) err(`app-manifest.json: dataSources "${entry.source}" has no sources/${entry.source}/marvinos-source.json`);
+  if (!recipes[entry.connectionProviderKey]) err(`app-manifest.json: dataSources "${entry.source}" names connectionProviderKey "${entry.connectionProviderKey}" with no recipe`);
+}
+for (const source of sourceDirs) {
+  const rel = `sources/${source}/marvinos-source.json`;
+  const decl = readJson(rel);
+  if (!decl) continue;
+  const entry = dataSources.find((e) => e && e.source === source && e.engine === "declared");
+  if (!entry) err(`${rel}: no "engine": "declared" dataSources entry in app-manifest.json`);
+  if (decl.version !== 1) err(`${rel}: version must be 1`);
+  if (decl.source !== source) err(`${rel}: $.source "${decl.source}" ≠ folder "${source}"`);
+  if (app && decl.connectionProviderKey !== app.slug) err(`${rel}: $.connectionProviderKey must equal the app slug "${app.slug}"`);
+  if (entry && entry.connectionProviderKey !== decl.connectionProviderKey) err(`${rel}: connectionProviderKey ≠ dataSources entry`);
+  if (typeof decl.baseUrl !== "string" || !decl.baseUrl.startsWith("https://")) err(`${rel}: baseUrl must start with https://`);
+  const recipe = recipes[decl.connectionProviderKey];
+  const recipeFields = new Set((recipe ? recipe.methods || [] : []).flatMap((m) => (m.fields || []).map((f) => f.name)));
+  const refs = JSON.stringify(decl.auth || {}).match(/fields\.[A-Za-z0-9_-]+/g) || [];
+  for (const ref of refs) {
+    const field = ref.slice("fields.".length);
+    if (!recipeFields.has(field)) err(`${rel}: auth references ${ref} but the ${decl.connectionProviderKey} recipe has no such field`);
+  }
+  if (refs.length && !errors.some((e) => e.includes("auth references"))) ok(`${rel}: auth fields exist on the ${decl.connectionProviderKey} recipe`);
+  const resources = Array.isArray(decl.resources) ? decl.resources : [];
+  if (!resources.length) err(`${rel}: resources must be a non-empty array`);
+  const names = new Set();
+  for (const r of resources) {
+    const label = `${rel} resource "${r && r.name}"`;
+    if (!r || typeof r.name !== "string" || !/^[a-z][a-z0-9_]{0,62}$/.test(r.name)) { err(`${rel}: resource name invalid`); continue; }
+    if (names.has(r.name)) err(`${label}: duplicate name`);
+    names.add(r.name);
+    if (typeof r.path !== "string" || !r.path.startsWith("/")) err(`${label}: path must start with /`);
+    if (r.recordsAt !== undefined && !POINTER.test(r.recordsAt)) err(`${label}: recordsAt must be a JSON pointer`);
+    const composite = Array.isArray(r.primaryKey);
+    if (!composite && typeof r.primaryKey !== "string") err(`${label}: primaryKey required`);
+    if (composite && !r.parent) err(`${label}: a composite primaryKey needs a parent`);
+    if (r.parentKey && composite && !r.primaryKey.includes(r.parentKey)) err(`${label}: composite primaryKey must include parentKey "${r.parentKey}"`);
+    if (r.parent) {
+      if (!resources.some((p) => p.name === r.parent.resource && !p.parent)) err(`${label}: parent "${r.parent.resource}" is not a top-level resource`);
+      if (!r.path.includes(`{parent.${r.parent.field}}`)) err(`${label}: path must use {parent.${r.parent.field}}`);
+    } else if (/\{parent\./.test(r.path)) err(`${label}: {parent.*} placeholder without a parent`);
+    const shape = r.shape || "array";
+    if (shape !== "object" && !r.pagination && !(decl.defaults && decl.defaults.pagination)) err(`${label}: needs pagination here or in $.defaults.pagination`);
+    if (r.pagination && r.pagination.style === "page" && r.pagination.firstPage !== undefined && ![0, 1].includes(r.pagination.firstPage)) err(`${label}: pagination.firstPage must be 0 or 1`);
+  }
+  if (decl.responseStatus) {
+    const rs = decl.responseStatus;
+    if (!POINTER.test(rs.at || "") || !Array.isArray(rs.ok) || !rs.ok.length) err(`${rel}: responseStatus needs a pointer "at" and a non-empty "ok" list`);
+  }
+  if (!errors.some((e) => e.startsWith(rel))) ok(`${rel}: ${resources.length} resource(s) consistent with app-manifest dataSources and the recipe`);
 }
 
 // ---------------------------------------------------------------------------

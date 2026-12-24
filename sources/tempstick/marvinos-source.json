@@ -1,0 +1,61 @@
+{
+  "version": 1,
+  "source": "tempstick",
+  "connectionProviderKey": "tempstick",
+  "baseUrl": "https://tempstickapi.com/api/v1",
+  "auth": {
+    "scheme": "header",
+    "name": "X-API-Key",
+    "value": "fields.apiKey"
+  },
+  "defaults": {
+    "pagination": {
+      "style": "link"
+    }
+  },
+  "limits": {
+    "maxInFlight": 1,
+    "requestsPerSecond": 0.15
+  },
+  "resources": [
+    {
+      "name": "sensors",
+      "path": "/sensors/all",
+      "primaryKey": "sensor_id",
+      "recordsAt": "/data/items"
+    },
+    {
+      "name": "readings",
+      "path": "/sensor/{parent.sensor_id}/readings",
+      "primaryKey": ["sensor_id", "sensor_time"],
+      "parentKey": "sensor_id",
+      "recordsAt": "/data/readings",
+      "query": {
+        "setting": "30_days"
+      },
+      "parent": {
+        "resource": "sensors",
+        "field": "sensor_id"
+      }
+    },
+    {
+      "name": "alerts",
+      "path": "/alerts/all",
+      "primaryKey": "id",
+      "recordsAt": "/data"
+    },
+    {
+      "name": "notifications",
+      "path": "/user/notifications",
+      "primaryKey": "id",
+      "recordsAt": "/data/items",
+      "pagination": {
+        "style": "page",
+        "pageParam": "page",
+        "sizeParam": "items_per_page",
+        "size": 100,
+        "firstPage": 0
+      }
+    }
+  ]
+}
