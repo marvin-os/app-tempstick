@@ -8,6 +8,18 @@
     "name": "X-API-Key",
     "value": "fields.apiKey"
   },
+  "responseStatus": {
+    "at": "/type",
+    "ok": [
+      "success"
+    ],
+    "retry": {
+      "at": "/message",
+      "values": [
+        "Too many requests, please wait before trying again"
+      ]
+    }
+  },
   "defaults": {
     "pagination": {
       "style": "link"
@@ -27,7 +39,10 @@
     {
       "name": "readings",
       "path": "/sensor/{parent.sensor_id}/readings",
-      "primaryKey": ["sensor_id", "sensor_time"],
+      "primaryKey": [
+        "sensor_id",
+        "sensor_time"
+      ],
       "parentKey": "sensor_id",
       "recordsAt": "/data/readings",
       "query": {
